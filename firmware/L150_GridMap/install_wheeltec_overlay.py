@@ -46,7 +46,7 @@ def insert_once(path: Path, anchor: bytes, addition: bytes, label: str) -> None:
     newline = b"\r\n" if b"\r\n" in data else b"\n"
     if not addition.endswith(newline):
         addition += newline
-    path.write_bytes(data.replace(anchor, anchor + addition, 1))
+    path.write_bytes(data.replace(anchor, anchor + newline + addition, 1))
 
 
 def add_project_source(project_file: Path) -> None:
@@ -107,7 +107,7 @@ def patch_project(project_root: Path, overlay_dir: Path) -> None:
     )
     insert_once(
         main_c,
-        b"    Control_TIM7_Init();",
+        b"    Encoder_Init_TIM3();",
         b"    L150_GridMap_Init();",
         "mapping initialization before TIM7",
     )
@@ -158,3 +158,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
