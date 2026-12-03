@@ -1,0 +1,52 @@
+# L150 embedded occupancy grid
+
+This folder contains a fixed-memory C occupancy-grid mapper for the WHEELTEC
+L150 C30D-SE firmware. It consumes the vendor project's completed LD14P scans,
+encoder speed, and ICM45608 yaw. It does not include WHEELTEC drivers, CMSIS,
+the STM32 standard peripheral library, or a vendor manual.
+
+## What it builds
+
+- An 8 m × 6 m local grid in RAM at 0.10 m per cell (4,800 signed-byte cells).
+- A new map update for each completed 720-bin LD14P scan.
+- Free-space ray updates and occupied endpoints from valid distance returns.
+- A local pose estimate from average wheel speed and IMU yaw, updated at the
+  existing 5 ms TIM7 rate.
+- Cell queries for a later path planner. Cells begin as unknown; callers should
+  keep unknown space blocked until it has been observed.
+
+The map is centred on the vehicle's start pose and is cleared on startup. It is
+odometry-based: no scan matching, loop closure, map persistence, visualization,
+or Hybrid A* planner is included. IMU yaw drift and wheel calibration therefore
+limit map accuracy over longer runs. A scan is mapped at its completion pose,
+so rapid motion can smear walls.
+
+The LD14P parser uses bin 0 as the vehicle front, increases index toward the
+right, stores distance in millimetres, and provides 0.5° bins. The mapper
+converts that convention into an x-forward/y-left map. The sensor offset starts
+at zero; measure the LiDAR position from the rear-axle reference and call
+`L150_GridMap_SetSensorOffset()` before mapping for a better alignment.
+
+## Add it to the vendor Keil project
+
+1. Extract the WHEELTEC standard-library ZIP locally.
+2. Run this installer, pointing it at the extracted project root. It creates a
+   separate `_mapping` copy and leaves the original vendor folder unchanged.
+
+   ```sh
+   python3 install_wheeltec_overlay.py \
+     "/path/to/WHEELTEC_L150避障巡线小车(C30D_SE+LD14P)_标准库_2026.10.29" \
+     --output "/path/to/WHEELTEC_L150_mapping"
+   ```
+
+3. Open the generated `USER/WHEELTEC.uvprojx` in Keil MDK and build the
+   `WHEELTEC` target. The project is configured to emit `OBJ/WHEELTEC.hex`.
+
+The installer copies only `L150_GridMap.c/.h` into the private local project
+copy, adds the source to the Keil project, updates pose in the 5 ms control
+interrupt, and maps completed scans from the foreground loop. It refuses to
+patch an unexpected source layout instead of guessing.
+
+The generated HEX still needs to be reviewed against a complete 1 MiB flash
+backup and the exact target MCU before any physical flashing. This source has
+not been compiled with Keil or validated on the vehicle.
