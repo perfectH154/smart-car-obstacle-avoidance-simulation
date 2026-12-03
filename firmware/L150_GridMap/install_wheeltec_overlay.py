@@ -169,9 +169,14 @@ def main() -> int:
         shutil.rmtree(output_root, ignore_errors=True)
         raise
 
-    print(f"Created mapped Keil project: {output_root}")
-    print(f"Open: {output_root / PROJECT_RELATIVE}")
-    print("Build the WHEELTEC target in Keil MDK on Windows to create OBJ/WHEELTEC.hex.")
+    print(f"Created mapped firmware project: {output_root}")
+    if (output_root / "build_gcc.py").is_file():
+        print(f"GCC build: cd {output_root} && python3 build_gcc.py")
+        print(f"Expected output: {output_root / 'build' / 'WHEELTEC-gcc.hex'}")
+    else:
+        print(f"Keil project: {output_root / PROJECT_RELATIVE}")
+        print("Build the WHEELTEC target in Keil MDK to create OBJ/WHEELTEC.hex.")
+    print("This script only builds project files; it never flashes a board.")
     return 0
 
 
