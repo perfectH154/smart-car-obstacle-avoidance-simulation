@@ -42,8 +42,13 @@ at zero; measure the LiDAR position from the rear-axle reference and call
      --output "/path/to/WHEELTEC_L150_mapping"
    ```
 
-3. Open the generated `USER/WHEELTEC.uvprojx` in Keil MDK and build the
-   `WHEELTEC` target. The project is configured to emit `OBJ/WHEELTEC.hex`.
+3. Build with the toolchain already present in the copied project:
+
+   - If the project root contains `build_gcc.py` (as in the Mac GCC conversion),
+     run `python3 build_gcc.py` from that output folder. It creates
+     `build/WHEELTEC-gcc.hex` and does not flash the board.
+   - Otherwise, open `USER/WHEELTEC.uvprojx` in Keil MDK and build the
+     `WHEELTEC` target to create `OBJ/WHEELTEC.hex`.
 
 The installer copies the four C module files into the private local project
 copy, adds both C modules to the Keil project, places the Mac viewer beside the
@@ -67,6 +72,7 @@ The computer needs access to the board's USART1 transmit data through a suitable
 serial connection. Confirm the board pinout and voltage levels before connecting
 anything. No hardware was connected or changed as part of this source update.
 
-The generated HEX still needs to be reviewed against a complete 1 MiB flash
-backup and the exact target MCU before any physical flashing. This source has
-not been compiled with Keil or validated on the vehicle.
+The GCC build was completed from a separate copy of the user's `L150-GCC`
+project. The generated HEX has not been flashed or validated on the vehicle.
+Its current linker script defines 512 KiB of flash; confirm that setting and
+the complete backup against the exact MCU before any physical flashing.
