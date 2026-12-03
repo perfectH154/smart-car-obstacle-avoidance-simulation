@@ -15,7 +15,12 @@ from pathlib import Path
 
 
 PROJECT_RELATIVE = Path("USER") / "WHEELTEC.uvprojx"
-MAPPING_FILES = ("L150_GridMap.c", "L150_GridMap.h")
+MAPPING_FILES = (
+    "L150_GridMap.c",
+    "L150_GridMap.h",
+    "L150_GridMapViz.c",
+    "L150_GridMapViz.h",
+)
 
 
 def locate_project_root(candidate: Path) -> Path:
@@ -51,26 +56,27 @@ def insert_once(path: Path, anchor: bytes, addition: bytes, label: str) -> None:
 
 def add_project_source(project_file: Path) -> None:
     text = project_file.read_text(encoding="utf-8")
-    if "L150_GridMap.c" in text:
-        return
     pattern = re.compile(
         r"(<GroupName>CONTROL</GroupName>\s*<Files>)([\s\S]*?)(</Files>)"
     )
-    match = pattern.search(text)
-    if match is None:
-        raise RuntimeError(f"Could not find the CONTROL source group in {project_file}")
     newline = "\r\n" if "\r\n" in text else "\n"
-    source_entry = newline.join(
-        (
-            "            <File>",
-            "              <FileName>L150_GridMap.c</FileName>",
-            "              <FileType>1</FileType>",
-            "              <FilePath>..\\CONTROL\\L150_GridMap.c</FilePath>",
-            "            </File>",
+    for filename in ("L150_GridMap.c", "L150_GridMapViz.c"):
+        if filename in text:
+            continue
+        match = pattern.search(text)
+        if match is None:
+            raise RuntimeError(f"Could not find the CONTROL source group in {project_file}")
+        source_entry = newline.join(
+            (
+                "            <File>",
+                f"              <FileName>{filename}</FileName>",
+                "              <FileType>1</FileType>",
+                f"              <FilePath>..\\CONTROL\\{filename}</FilePath>",
+                "            </File>",
+            )
         )
-    )
-    updated_group = match.group(1) + match.group(2) + source_entry + newline + match.group(3)
-    text = text[: match.start()] + updated_group + text[match.end() :]
+        updated_group = match.group(1) + match.group(2) + source_entry + newline + match.group(3)
+        text = text[: match.start()] + updated_group + text[match.end() :]
     project_file.write_bytes(text.encode("utf-8"))
 
 
@@ -84,6 +90,7 @@ def patch_project(project_root: Path, overlay_dir: Path) -> None:
 
     for filename in MAPPING_FILES:
         shutil.copy2(overlay_dir / filename, project_root / "CONTROL" / filename)
+    shutil.copy2(overlay_dir / "l150_map_viewer.py", project_root / "l150_map_viewer.py")
 
     insert_once(
         control_c,
@@ -116,6 +123,18 @@ def patch_project(project_root: Path, overlay_dir: Path) -> None:
         b"\t\tVehicle_Select();",
         b"\t\tL150_GridMap_Process();",
         "foreground scan mapping call",
+    )
+    insert_once(
+        main_c,
+        b"\t\tL150_GridMap_Process();",
+        b"\t\tL150_GridMapViz_Process();",
+        "foreground map streaming call",
+    )
+    insert_once(
+        main_c,
+        b'#include "L150_GridMap.h"',
+        b'#include "L150_GridMapViz.h"',
+        "visualizer module include",
     )
     add_project_source(project_file)
 
@@ -158,4 +177,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
